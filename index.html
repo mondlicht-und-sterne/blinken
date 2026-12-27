@@ -9,7 +9,7 @@
 body{margin:0;background:#070b1d;color:#fff;font-family:Arial,sans-serif;padding:24px;text-align:center}
 h1{color:#ffe600;font-size:42px;margin:0}
 .sub{color:#93a4c4;margin:8px 0 18px}
-.score{display:flex;gap:14px;justify-content:center;margin-bottom:18px}
+.score{display:flex;gap:14px;justify-content:center;margin-bottom:18px;flex-wrap:wrap}
 .score div{border:1px solid #33477f;border-radius:12px;padding:10px 18px;background:#0b1230}
 .score b{color:#ffe600;font-size:22px;display:block}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:620px;margin:auto}
@@ -27,6 +27,7 @@ button{background:#ffe600;border:0;border-radius:12px;padding:14px 34px;font-siz
 <h1>Acryl Blinken</h1>
 <p class="sub">Merk dir die Reihenfolge</p>
 <div class="score">
+  <div>Stufe<b id="stage">1</b></div>
   <div>Runde<b id="round">0</b></div>
   <div>Punkte<b id="points">0</b></div>
   <div>Rekord<b id="best">0</b></div>
@@ -38,7 +39,7 @@ button{background:#ffe600;border:0;border-radius:12px;padding:14px 34px;font-siz
 <script>
 const sets=[
   ["bilder/bazaar.jpg","bilder/lrcget.jpg","bilder/mpv.jpg","bilder/vinyl.jpg"],
-  ["bilder/Forkgram.jpg","bilder/element.jpg","bilder/Gajim.jpg","bilder/LibreLinkUpDesktop.jpg"]
+  ["bilder/forkgram.jpg","bilder/element.jpg","bilder/gajim.jpg","bilder/librelinkup.jpg"]
 ];
 const tones=[261.63,329.63,392,523.25];
 let sequence=[],input=[],round=0,points=0,playing=false,accepting=false,ctx,currentSet=-1;
@@ -82,16 +83,20 @@ function flash(i,ms=450){
 async function playback(){
   accepting=false;msg.textContent="Schau hin...";
   await new Promise(r=>setTimeout(r,650));
-  for(const i of sequence)await flash(i);
+  const speed=Math.max(220,450-currentSet*50);
+  for(const i of sequence)await flash(i,speed);
   input=[];accepting=true;msg.textContent="Jetzt du. Drück die Reihenfolge nach.";
 }
 async function nextRound(){
   round++;document.getElementById("round").textContent=round;
-  const setNr=Math.floor((round-1)/5);
-  if(setNr!==currentSet){
-    currentSet=setNr;
-    msg.textContent="Neue Bilder...";
-    await loadSet(setNr);
+  const stufe=Math.floor((round-1)/5);
+  if(stufe!==currentSet){
+    currentSet=stufe;
+    sequence=[];
+    document.getElementById("stage").textContent=stufe+1;
+    msg.textContent="Stufe "+(stufe+1)+", neue Bilder...";
+    await loadSet(stufe);
+    await new Promise(r=>setTimeout(r,800));
   }
   sequence.push(Math.floor(Math.random()*4));
   playback();
@@ -104,7 +109,7 @@ async function press(i){
   if(input[pos]!==sequence[pos]){
     tiles[i].classList.add("wrong");
     playing=false;accepting=false;
-    msg.textContent=`Vorbei in Runde ${round}. Du hast ${points} Punkte.`;
+    msg.textContent=`Vorbei in Stufe ${currentSet+1}, Runde ${round}. Du hast ${points} Punkte.`;
     document.getElementById("start").textContent="↺ Nochmal";
     if(points>best){best=points;localStorage.setItem("acrylBlinkenBest",best);document.getElementById("best").textContent=best;}
     setTimeout(()=>tiles[i].classList.remove("wrong"),600);
@@ -112,17 +117,19 @@ async function press(i){
   }
   points+=10;document.getElementById("points").textContent=points;
   if(input.length===sequence.length){
-    accepting=false;msg.textContent="Richtig. Eine Runde weiter...";
-    setTimeout(nextRound,800);
+    accepting=false;
+    msg.textContent=(round%5===0)?"Stufe geschafft!":"Richtig. Eine Runde weiter...";
+    setTimeout(nextRound,900);
   }
 }
 document.getElementById("start").onclick=()=>{
   sequence=[];input=[];round=0;points=0;playing=true;currentSet=-1;
   document.getElementById("points").textContent=0;
+  document.getElementById("stage").textContent=1;
   document.getElementById("start").textContent="▶ Läuft";
   nextRound();
 };
-loadSet(0).then(()=>currentSet=0);
+loadSet(0);
 </script>
 </body>
 </html>
