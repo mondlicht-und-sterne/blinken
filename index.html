@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acryl Blinken</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#070b1d;color:#fff;font-family:Arial,sans-serif;padding:24px;text-align:center}
+h1{color:#ffe600;font-size:42px;margin:0}
+.sub{color:#93a4c4;margin:8px 0 18px}
+.score{display:flex;gap:14px;justify-content:center;margin-bottom:18px}
+.score div{border:1px solid #33477f;border-radius:12px;padding:10px 18px;background:#0b1230}
+.score b{color:#ffe600;font-size:22px;display:block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:620px;margin:auto}
+.tile{border:3px solid #26335f;border-radius:18px;overflow:hidden;cursor:pointer;background:#111a3d;transition:all .15s}
+.tile img{width:100%;aspect-ratio:1;object-fit:cover;display:block;opacity:.82}
+.tile.flash{border-color:#ffe600;box-shadow:0 0 34px #ffe600;transform:scale(1.04)}
+.tile.flash img{opacity:1}
+.tile.wrong{border-color:#ff3355;box-shadow:0 0 34px #ff3355;animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+button{background:#ffe600;border:0;border-radius:12px;padding:14px 34px;font-size:18px;font-weight:bold;cursor:pointer;margin-top:22px}
+#msg{min-height:26px;color:#c7d2ea;margin-top:16px;font-size:18px}
+</style>
+</head>
+<body>
+<h1>Acryl Blinken</h1>
+<p class="sub">Merk dir die Reihenfolge</p>
+<div class="score">
+  <div>Runde<b id="round">0</b></div>
+  <div>Punkte<b id="points">0</b></div>
+  <div>Rekord<b id="best">0</b></div>
+</div>
+<div class="grid" id="grid"></div>
+<div id="msg">Drück auf Start und schau gut hin.</div>
+<button id="start">▶ Start</button>
+
+<script>
+const bilder=["bilder/bazaar.jpg","bilder/lrcget.jpg","bilder/mpv.jpg","bilder/bild4.jpg"];
+const tones=[261.63,329.63,392,523.25];
+let sequence=[],input=[],round=0,points=0,playing=false,accepting=false,ctx;
+const grid=document.getElementById("grid"),msg=document.getElementById("msg");
+let best=+localStorage.getItem("acrylBlinkenBest")||0;
+document.getElementById("best").textContent=best;
+
+bilder.forEach((src,i)=>{
+  const d=document.createElement("div");
+  d.className="tile";
+  d.innerHTML=`<img src="${src}" alt="">`;
+  d.onclick=()=>press(i);
+  grid.appendChild(d);
+});
+const tiles=[...document.querySelectorAll(".tile")];
+
+function tone(i){
+  if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;
+  o.type="sine";o.frequency.value=tones[i];
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.4,t+0.02);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.42);
+  o.connect(g).connect(ctx.destination);
+  o.start(t);o.stop(t+0.45);
+}
+function flash(i,ms=450){
+  return new Promise(done=>{
+    tiles[i].classList.add("flash");tone(i);
+    setTimeout(()=>{tiles[i].classList.remove("flash");setTimeout(done,160);},ms);
+  });
+}
+async function playback(){
+  accepting=false;msg.textContent="Schau hin...";
+  await new Promise(r=>setTimeout(r,650));
+  for(const i of sequence)await flash(i);
+  input=[];accepting=true;msg.textContent="Jetzt du. Drück die Reihenfolge nach.";
+}
+function nextRound(){
+  round++;document.getElementById("round").textContent=round;
+  sequence.push(Math.floor(Math.random()*4));
+  playback();
+}
+async function press(i){
+  if(!playing||!accepting)return;
+  await flash(i,260);
+  input.push(i);
+  const pos=input.length-1;
+  if(input[pos]!==sequence[pos]){
+    tiles[i].classList.add("wrong");
+    playing=false;accepting=false;
+    msg.textContent=`Vorbei in Runde ${round}. Du hast ${points} Punkte.`;
+    document.getElementById("start").textContent="↺ Nochmal";
+    if(points>best){best=points;localStorage.setItem("acrylBlinkenBest",best);document.getElementById("best").textContent=best;}
+    setTimeout(()=>tiles[i].classList.remove("wrong"),600);
+    return;
+  }
+  points+=10;document.getElementById("points").textContent=points;
+  if(input.length===sequence.length){
+    accepting=false;msg.textContent="Richtig. Eine Runde weiter...";
+    setTimeout(nextRound,800);
+  }
+}
+document.getElementById("start").onclick=()=>{
+  sequence=[];input=[];round=0;points=0;playing=true;
+  document.getElementById("points").textContent=0;
+  document.getElementById("start").textContent="▶ Läuft";
+  nextRound();
+};
+</script>
+</body>
+</html>
