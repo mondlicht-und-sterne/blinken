@@ -36,22 +36,33 @@ button{background:#ffe600;border:0;border-radius:12px;padding:14px 34px;font-siz
 <button id="start">▶ Start</button>
 
 <script>
-const bilder=["bilder/Bazaar.jpg","bilder/lrcget.jpg","bilder/mpv.jpg","bilder/vinyl.jpg"];
+const sets=[
+  ["bilder/bazaar.jpg","bilder/lrcget.jpg","bilder/mpv.jpg","bilder/vinyl.jpg"],
+  ["bilder/Forkgram.jpg","bilder/element.jpg","bilder/Gajim.jpg","bilder/LibreLinkUpDesktop.jpg"]
+];
 const tones=[261.63,329.63,392,523.25];
-let sequence=[],input=[],round=0,points=0,playing=false,accepting=false,ctx;
+let sequence=[],input=[],round=0,points=0,playing=false,accepting=false,ctx,currentSet=-1;
 const grid=document.getElementById("grid"),msg=document.getElementById("msg");
 let best=+localStorage.getItem("acrylBlinkenBest")||0;
 document.getElementById("best").textContent=best;
 
-bilder.forEach((src,i)=>{
+for(let i=0;i<4;i++){
   const d=document.createElement("div");
   d.className="tile";
-  d.innerHTML=`<img src="${src}" alt="">`;
+  d.innerHTML=`<img alt="">`;
   d.onclick=()=>press(i);
   grid.appendChild(d);
-});
+}
 const tiles=[...document.querySelectorAll(".tile")];
 
+function loadSet(n){
+  const set=sets[n%sets.length];
+  return Promise.all(set.map((src,i)=>new Promise(done=>{
+    const img=tiles[i].querySelector("img");
+    img.onload=done;img.onerror=done;
+    img.src=src;
+  })));
+}
 function tone(i){
   if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();
   const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;
@@ -74,8 +85,14 @@ async function playback(){
   for(const i of sequence)await flash(i);
   input=[];accepting=true;msg.textContent="Jetzt du. Drück die Reihenfolge nach.";
 }
-function nextRound(){
+async function nextRound(){
   round++;document.getElementById("round").textContent=round;
+  const setNr=Math.floor((round-1)/5);
+  if(setNr!==currentSet){
+    currentSet=setNr;
+    msg.textContent="Neue Bilder...";
+    await loadSet(setNr);
+  }
   sequence.push(Math.floor(Math.random()*4));
   playback();
 }
@@ -100,11 +117,12 @@ async function press(i){
   }
 }
 document.getElementById("start").onclick=()=>{
-  sequence=[];input=[];round=0;points=0;playing=true;
+  sequence=[];input=[];round=0;points=0;playing=true;currentSet=-1;
   document.getElementById("points").textContent=0;
   document.getElementById("start").textContent="▶ Läuft";
   nextRound();
 };
+loadSet(0).then(()=>currentSet=0);
 </script>
 </body>
 </html>
